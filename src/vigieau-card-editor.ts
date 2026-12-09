@@ -16,6 +16,8 @@ import {
 export interface VigieauCardEditorConfig {
   type: string;
   city_code?: string;
+  /** Vigieau device id used to auto-import its restriction entities */
+  device_id?: string;
   alert_level_entity?: string;
   alert_level_numeric_entity?: string;
   restriction_entities?: string[];
@@ -39,6 +41,7 @@ export class VigieauCardEditor extends LitElement {
   private _config: VigieauCardEditorConfig = {
     type: 'custom:vigieau-card',
     city_code: '',
+    device_id: undefined,
     alert_level_entity: '',
     alert_level_numeric_entity: '',
     restriction_entities: [],
@@ -105,6 +108,24 @@ export class VigieauCardEditor extends LitElement {
   }
 
   /**
+   * Import the restriction entities of the selected vigieau device.
+   * @param event - The change event on the device select
+   */
+  private _handleDeviceChanged(e: Event): void {
+    const deviceId = (e.target as HTMLSelectElement).value;
+    this._config.device_id = deviceId || undefined;
+    if (deviceId && this.hass?.entities) {
+      this._config.restriction_entities = Object.values(this.hass.entities)
+        .filter((ent) => ent.device_id === deviceId)
+        .map((ent) => ent.entity_id)
+        .filter((eid) => eid.startsWith('sensor.') || eid.startsWith('binary_sensor.'));
+    } else {
+      this._config.restriction_entities = [];
+    }
+    this._notifyConfigChanged();
+  }
+
+  /**
    * Get the card size for the editor
    * @returns Card height in grid rows
    */
@@ -121,6 +142,26 @@ export class VigieauCardEditor extends LitElement {
 
     return html`
       <ha-settings>
+        <!-- Vigieau device selector -->
+        <div style="margin-bottom: 16px;">
+          <div style="font-weight: 500; margin-bottom: 8px;">
+            ${isFr ? 'Device vigieau' : 'Vigieau device'}
+          </div>
+          <select
+            .value=${this._config.device_id || ''}
+            @change=${this._handleDeviceChanged}
+            style="width: 100%; padding: 8px; font-size: 1rem; border: 1px solid var(--divider-color); border-radius: 4px; background: var(--input-background-color, var(--card-background-color)); color: var(--primary-text-color); box-sizing: border-box;"
+          >
+            <option value="">${isFr ? 'Aucun device sélectionné' : 'No device selected'}</option>
+            ${Object.values(this.hass?.devices ?? {}).map(
+              (d) => html`<option value=${d.id}>${d.name_by_user || d.name || d.id}</option>`
+            )}
+          </select>
+          <div style="font-size: 0.8em; color: var(--secondary-text-color); margin-top: 4px;">
+            ${isFr ? 'Sélectionnez un device vigieau pour importer ses entités de restriction.' : 'Select a vigieau device to import its restriction entities.'}
+          </div>
+        </div>
+
         <!-- City code or slug -->
         <div style="margin-bottom: 16px;">
           <div style="font-weight: 500; margin-bottom: 8px;">

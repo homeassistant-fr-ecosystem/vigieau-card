@@ -243,4 +243,47 @@ describe('VigieauCardEditor', () => {
       expect(received!.hide_no_restriction).toBe(true);
     });
   });
+
+  describe('device selector', () => {
+    it('imports restriction entities from the selected vigieau device', () => {
+      const editor = new VigieauCardEditor();
+      (editor as any).hass = {
+        devices: {
+          'device-1': {
+            id: 'device-1',
+            name: 'Vigieau Thorigne',
+            name_by_user: null,
+            area_id: null,
+          },
+        },
+        entities: {
+          'sensor.vigieau_aep_fountain_supply_restrictions_in_thorigne_fouillard': {
+            entity_id: 'sensor.vigieau_aep_fountain_supply_restrictions_in_thorigne_fouillard',
+            device_id: 'device-1',
+          },
+          'binary_sensor.outdoor_vigieau_thorigne_fouillard_aep_fountain_supply_allowed_in_thorigne_fouillard': {
+            entity_id: 'binary_sensor.outdoor_vigieau_thorigne_fouillard_aep_fountain_supply_allowed_in_thorigne_fouillard',
+            device_id: 'device-1',
+          },
+          'sensor.other_entity': {
+            entity_id: 'sensor.other_entity',
+            device_id: 'other-device',
+          },
+        },
+      };
+
+      const event = new Event('change', { bubbles: true });
+      Object.defineProperty(event, 'target', { value: { value: 'device-1' } });
+      (editor as unknown as { _handleDeviceChanged: (e: Event) => void })._handleDeviceChanged(event);
+
+      expect(editor.config.device_id).toBe('device-1');
+      expect(editor.config.restriction_entities).toContain(
+        'sensor.vigieau_aep_fountain_supply_restrictions_in_thorigne_fouillard'
+      );
+      expect(editor.config.restriction_entities).toContain(
+        'binary_sensor.outdoor_vigieau_thorigne_fouillard_aep_fountain_supply_allowed_in_thorigne_fouillard'
+      );
+      expect(editor.config.restriction_entities).not.toContain('sensor.other_entity');
+    });
+  });
 });
