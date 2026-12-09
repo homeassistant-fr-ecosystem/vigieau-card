@@ -245,11 +245,10 @@ describe('Rendu de la carte (Lit)', () => {
     expect(entities).toContain('sensor.restriction2');
   });
 
-  it('getRestrictionEntities inclut restriction_binary_entities', () => {
+  it('getRestrictionEntities retourne toutes les entités de restriction', () => {
     const card = createCard(
       {
-        restriction_entities: ['sensor.restriction1'],
-        restriction_binary_entities: ['binary_sensor.restriction1'],
+        restriction_entities: ['sensor.restriction1', 'binary_sensor.restriction1'],
       } as VigieauCardConfig,
     );
     const entities = asCardWithPrivate(card)._getRestrictionEntities();

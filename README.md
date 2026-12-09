@@ -122,7 +122,7 @@ hide_no_restriction: false
 | `show_progress` | boolean | `false` | Affiche la barre de progression numérique (0-4) |
 | `compact` | boolean | `false` | Affiche la carte en taille compacte (padding réduit) |
 | `hide_no_restriction` | boolean | `false` | Masque les catégories sans restriction active (niveau « aucune restriction » / « vigilance ») |
-| `sort` | string | `config` | Tri des restrictions : `config` (ordre de config), `alpha` (alphabétique), `severity` (par sévérité) |
+| `sort` | string | `severity` | Tri des restrictions : `config` (ordre de config), `alpha` (alphabétique), `severity` (par sévérité) |
 
 ## Entités requises
 

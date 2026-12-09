@@ -18,8 +18,6 @@ export interface VigieauCardConfig {
   alert_level_numeric_entity?: string;
   /** Entity ids of the restriction sensors (e.g. sensor.alimentation_des_fontaines_restrictions_thorigne_fouillard) */
   restriction_entities?: string[];
-  /** Entity ids of the restriction binary sensors (e.g. binary_sensor.vigieau-...) */
-  restriction_binary_entities?: string[];
   /** Show the alert level banner */
   show_alert_level?: boolean;
   /** Show the restrictions grid */
@@ -46,7 +44,7 @@ export const RESTRICTION_CATEGORIES: string[] = [
   'animal_use',
   'canal_water_withdrawal',
   'golf_course_watering',
-  'market_gardening_and_crop',
+  'market_gardening_and_crops',
   'pond_filling_draining',
   'river_navigation',
   'river_works',
@@ -64,7 +62,6 @@ export const DEFAULT_CONFIG: Required<VigieauCardConfig> = {
   alert_level_entity: '',
   alert_level_numeric_entity: '',
   restriction_entities: [],
-  restriction_binary_entities: [],
   show_alert_level: true,
   show_restrictions: true,
   compact: false,
@@ -121,7 +118,7 @@ export function applyCityCodeToConfig(
       resolvedConfig.alert_level_numeric_entity = built.alert_level_numeric_entity;
     }
     if (!config.restriction_entities || config.restriction_entities.length === 0) {
-      // Fusion sensors + binary sensors dans une seule liste (l'editor accepte les deux domaines)
+      // L'éditeur accepte les deux domaines (sensor et binary_sensor) dans restriction_entities
       resolvedConfig.restriction_entities = [
         ...built.restriction_entities,
         ...built.restriction_binary_entities,

@@ -281,10 +281,7 @@ export class VigieauCard extends LitElement {
    * @returns Array of entity IDs
    */
   private _getRestrictionEntities(): string[] {
-    return [
-      ...(this._config.restriction_entities || []),
-      ...(this._config.restriction_binary_entities || []),
-    ];
+    return this._config.restriction_entities || [];
   }
 
   /**
@@ -458,7 +455,7 @@ export class VigieauCard extends LitElement {
     // Active restrictions counter
     let activeCountHtml: TemplateResult = html``;
     if (this._config.show_restrictions) {
-      const activeCount = (this._config.restriction_entities || []).filter((eid) => {
+      const activeCount = this._getRestrictionEntities().filter((eid) => {
         const info = this._entities.restrictions.get(eid);
         return info && !this._isNoRestriction(info.state);
       }).length;
@@ -547,10 +544,6 @@ export class VigieauCard extends LitElement {
       });
     }
 
-    // Les entités introuvables sont conservées et affichées avec un état visuel
-    // d'erreur (classe entity-not-found) pour signaler le problème à l'utilisateur
-    // au lieu d'être masquées silencieusement.
-
     // Sort restrictions according to config
     if (this._config.sort === 'alpha') {
       restrictedEntries.sort((a, b) => {
@@ -573,36 +566,36 @@ export class VigieauCard extends LitElement {
       `;
     }
 
+    // Les entités introuvables sont masquées (pas de cellule vide dans la grille)
+    const visibleEntries = restrictedEntries.filter(([, info]) => info.entityFound);
+
     // Build grid HTML from restrictions map
-    const gridItems = restrictedEntries.map(([, info]) => {
-      const { state, entity_id, attributes, category, entityFound } = info;
-      const entityNotFound = !entityFound;
+    const gridItems = visibleEntries.map(([, info]) => {
+      const { state, entity_id, attributes, category } = info;
       const colorAttr = this._getColorFromAttributes(attributes);
-      const color = colorAttr || (entityNotFound ? 'grey' : getRestrictionColor(state));
+      const color = colorAttr || getRestrictionColor(state);
       const displayName = getCategoryDisplayName(category, lang);
-      const isBinary = this._isBinarySensor(entity_id);
+      const isBinary = info.isBinary;
 
       // Build title with attributes if available
       let title = displayName;
-      if (!entityNotFound) {
-        const currentlyRestricted = attributes['currently_restricted'];
-        if (currentlyRestricted !== undefined) {
-          title += ` - ${localizeCommon('currently_restricted', lang)}: ${currentlyRestricted ? localizeCommon('yes', lang) : localizeCommon('no', lang)}`;
-        }
-        const nextStart = attributes['next_restriction_start'];
-        const nextEnd = attributes['next_restriction_end'];
-        if (nextStart && nextEnd) {
-          title += ` - ${localizeCommon('next_restriction', lang)}: ${nextStart} / ${nextEnd}`;
-        }
-        // Usage details from the vigieau integration (e.g. "usage: Arrosage des pelouses… Interdit.")
-        const usageEntries = Object.entries(attributes).filter(([key]) =>
-          key.startsWith('usage: ')
-        );
-        for (const [key, value] of usageEntries) {
-          const usageText = key.replace(/^usage:\s*/, '');
-          const usageValue = typeof value === 'string' ? value : String(value);
-          title += ` - ${usageText}: ${usageValue}`;
-        }
+      const currentlyRestricted = attributes['currently_restricted'];
+      if (currentlyRestricted !== undefined) {
+        title += ` - ${localizeCommon('currently_restricted', lang)}: ${currentlyRestricted ? localizeCommon('yes', lang) : localizeCommon('no', lang)}`;
+      }
+      const nextStart = attributes['next_restriction_start'];
+      const nextEnd = attributes['next_restriction_end'];
+      if (nextStart && nextEnd) {
+        title += ` - ${localizeCommon('next_restriction', lang)}: ${nextStart} / ${nextEnd}`;
+      }
+      // Usage details from the vigieau integration (e.g. "usage: Arrosage des pelouses… Interdit.")
+      const usageEntries = Object.entries(attributes).filter(([key]) =>
+        key.startsWith('usage: ')
+      );
+      for (const [key, value] of usageEntries) {
+        const usageText = key.replace(/^usage:\s*/, '');
+        const usageValue = typeof value === 'string' ? value : String(value);
+        title += ` - ${usageText}: ${usageValue}`;
       }
 
       // Icon by category (or binary state)
@@ -624,29 +617,25 @@ export class VigieauCard extends LitElement {
 
       const ariaLabel = `${displayName}: ${levelText}`;
 
-      if(entityNotFound){
-         return html``;
-      }else{
-        return html`
-          <div
-            class="restriction-item ${this._config.compact ? 'compact' : ''} ${isBinary ? 'binary' : ''} ${entityNotFound ? 'entity-not-found' : ''}"
-            role="button"
-            tabindex="0"
-            aria-label="${ariaLabel}"
-            aria-labelledby="restriction-name-${entity_id}"
-            title="${title}"
-            @click=${() => this._showMoreInfo(entity_id)}
-            @keydown=${(e: KeyboardEvent) => this._handleCardKeyDown(e, entity_id)}
-            style="border-color: ${color};"
-          >
-            <ha-icon icon="${icon}" style="color: ${color};" aria-hidden="true"></ha-icon>
-            <div class="restriction-content">
-              <span id="restriction-name-${entity_id}" class="restriction-name">${displayName}</span>
-              <span class="restriction-level" style="color: ${color};">${levelText}</span>
-            </div>
+      return html`
+        <div
+          class="restriction-item ${this._config.compact ? 'compact' : ''} ${isBinary ? 'binary' : ''}"
+          role="button"
+          tabindex="0"
+          aria-label="${ariaLabel}"
+          aria-labelledby="restriction-name-${entity_id}"
+          title="${title}"
+          @click=${() => this._showMoreInfo(entity_id)}
+          @keydown=${(e: KeyboardEvent) => this._handleCardKeyDown(e, entity_id)}
+          style="border-color: ${color};"
+        >
+          <ha-icon icon="${icon}" style="color: ${color};" aria-hidden="true"></ha-icon>
+          <div class="restriction-content">
+            <span id="restriction-name-${entity_id}" class="restriction-name">${displayName}</span>
+            <span class="restriction-level" style="color: ${color};">${levelText}</span>
           </div>
-        `;
-        }
+        </div>
+      `;
     });
 
     return html`
@@ -933,6 +922,7 @@ export class VigieauCard extends LitElement {
         color: var(--primary-text-color);
         font-weight: 500;
         overflow: hidden;
+        max-width: 150px;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
