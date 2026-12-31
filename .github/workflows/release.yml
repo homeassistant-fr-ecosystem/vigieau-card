@@ -60,7 +60,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add package.json
-          git commit -m "chore(release): mettre à jour la version $VERSION"
+          if git diff --cached --quiet; then
+            echo "package.json déjà en version $VERSION, aucun commit nécessaire"
+          else
+            git commit -m "chore(release): mettre à jour la version $VERSION"
+          fi
           echo "sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
 
       # Pousser le commit de version sur develop pour qu'il soit référençable

@@ -205,12 +205,12 @@ export class VigieauCard extends LitElement {
 
   /**
    * Get the grid options for Lovelace card layout.
-   * The card adapts to a 2-column grid by default, letting Home Assistant
+   * The card adapts to a 12-column grid by default, letting Home Assistant
    * size it appropriately within a view.
    * @returns Grid layout options
    */
-  public getGridOptions(): { columns: number } {
-    return { columns: 2 };
+  public getGridOptions(): { columns: number; min_columns: number } {
+    return { columns: 12, min_columns: 6 };
   }
 
   /**

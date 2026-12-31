@@ -306,5 +306,10 @@ describe('Rendu de la carte (Lit)', () => {
     const changedProps = new Map([['hass', oldHass]]);
     expect(privateCard.shouldUpdate(changedProps)).toBe(true);
   });
+
+  it('expose les options de grille attendues pour la vue sections', () => {
+    const card = createCard();
+    expect(card.getGridOptions()).toEqual({ columns: 12, min_columns: 6 });
+  });
 });
 
