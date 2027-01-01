@@ -128,6 +128,29 @@ export function applyCityCodeToConfig(
   return resolvedConfig;
 }
 
+/**
+ * Convertit un niveau d'alerte textuel en valeur numérique 0-4
+ * (même échelle que le sensor numérique de l'intégration vigieau).
+ * @param level - Le niveau d'alerte textuel
+ * @returns La valeur 0-4, ou null si le niveau n'est pas reconnu
+ */
+export function getAlertLevelNumber(level: string | null): number | null {
+  if (!level) return null;
+  const lower = level.toLowerCase().trim();
+  const levels: Record<string, number> = {
+    'pas de restriction': 0,
+    'pas de restrictions': 0,
+    'aucune restriction': 0,
+    'normale': 0,
+    'vigilance': 1,
+    'alerte': 2,
+    'alerte renforcée': 3,
+    'alerte renforcee': 3,
+    'crise': 4,
+  };
+  return levels[lower] ?? null;
+}
+
 /** Rang de sévérité d'un niveau de restriction (plus élevé = plus sévère). */
 export function getSeverityRank(level: string | null): number {
   if (!level) return 0;

@@ -56,7 +56,7 @@ describe('VigieauCard rendering', () => {
     expect(msg?.textContent).toContain('configurer');
   });
 
-  it('affiche le header du niveau d alerte quand configuré', async () => {
+  it('affiche le niveau d alerte', async () => {
     const card = await mountCard(
       { alert_level_entity: 'sensor.alert_level_in_test' },
       { 'sensor.alert_level_in_test': { state: 'alerte', last_updated: '2026-01-01T12:00:00' } }
@@ -66,6 +66,54 @@ describe('VigieauCard rendering', () => {
     const alertLevel = card.shadowRoot?.querySelector('.alert-level');
     expect(alertLevel).not.toBeNull();
     expect(alertLevel?.textContent).toContain('Alerte');
+  });
+
+  it('affiche le nombre d alerte (niveau 0-4) deduit du niveau textuel', async () => {
+    const card = await mountCard(
+      { alert_level_entity: 'sensor.alert_level_in_test' },
+      { 'sensor.alert_level_in_test': { state: 'alerte' } }
+    );
+    const alertNumber = card.shadowRoot?.querySelector('.alert-level .alert-number');
+    expect(alertNumber?.textContent).toContain('2/4');
+  });
+
+  it('utilise le sensor numerique pour le nombre d alerte quand il est configure', async () => {
+    const card = await mountCard(
+      {
+        alert_level_entity: 'sensor.alert_level_in_test',
+        alert_level_numeric_entity: 'sensor.alert_level_numeric_in_test',
+      },
+      {
+        'sensor.alert_level_in_test': { state: 'alerte renforcée' },
+        'sensor.alert_level_numeric_in_test': { state: '3' },
+      }
+    );
+    const alertNumber = card.shadowRoot?.querySelector('.alert-level .alert-number');
+    expect(alertNumber?.textContent).toContain('3/4');
+  });
+
+  it('n affiche pas de nombre d alerte quand le niveau est indisponible ou inconnu', async () => {
+    const card = await mountCard(
+      { alert_level_entity: 'sensor.alert_level_in_test' },
+      { 'sensor.alert_level_in_test': { state: 'unavailable' } }
+    );
+    expect(card.shadowRoot?.querySelector('.alert-level .alert-number')).toBeNull();
+  });
+
+  it('explique la difference entre le compteur de restrictions et le niveau d alerte', async () => {
+    const card = await mountCard(
+      {
+        alert_level_entity: 'sensor.alert_level_in_test',
+        restriction_entities: ['sensor.piscines_restrictions_test'],
+      },
+      {
+        'sensor.alert_level_in_test': { state: 'alerte' },
+        'sensor.piscines_restrictions_test': { state: 'crise' },
+      }
+    );
+    const activeCount = card.shadowRoot?.querySelector('.active-count');
+    expect(activeCount?.textContent).toContain('1');
+    expect(activeCount?.getAttribute('title')).toContain('indépendant du niveau d');
   });
 
   it('affiche la grille des restrictions avec entités configurées', async () => {
@@ -257,5 +305,53 @@ describe('VigieauCard rendering', () => {
     expect(items?.length).toBe(2);
     const first = items?.[0]?.textContent || '';
     expect(first).toContain('Piscines');
+  });
+
+  it('affiche un bouton de bascule dans le header pour masquer/afficher les restrictions', async () => {
+    const card = await mountCard(
+      {
+        alert_level_entity: 'sensor.alert_level_in_test',
+        restriction_entities: ['sensor.piscines_restrictions_test'],
+      },
+      {
+        'sensor.alert_level_in_test': { state: 'vigilance' },
+        'sensor.piscines_restrictions_test': { state: 'crise' },
+      }
+    );
+
+    const toggle = card.shadowRoot?.querySelector('.restrictions-toggle') as HTMLButtonElement;
+    const panel = card.shadowRoot?.querySelector('#restrictions-panel') as HTMLElement;
+    expect(toggle).not.toBeNull();
+    expect(panel).not.toBeNull();
+    expect(panel.hasAttribute('hidden')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    toggle.click();
+    await card.updateComplete;
+
+    expect(panel.hasAttribute('hidden')).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    toggle.click();
+    await card.updateComplete;
+
+    expect(panel.hasAttribute('hidden')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('affiche un header avec le bouton de bascule quand seul le panneau restrictions est visible', async () => {
+    const card = await mountCard(
+      {
+        show_alert_level: false,
+        restriction_entities: ['sensor.piscines_restrictions_test'],
+      },
+      {
+        'sensor.piscines_restrictions_test': { state: 'crise' },
+      }
+    );
+
+    expect(card.shadowRoot?.querySelector('.card-header')).not.toBeNull();
+    expect(card.shadowRoot?.querySelector('.restrictions-toggle')).not.toBeNull();
+    expect(card.shadowRoot?.querySelector('.alert-level')).toBeNull();
   });
 });

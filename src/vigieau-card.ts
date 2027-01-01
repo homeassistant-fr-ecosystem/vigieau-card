@@ -12,6 +12,7 @@ import {
   VigieauCardConfig,
   DEFAULT_CONFIG,
   applyCityCodeToConfig,
+  getAlertLevelNumber,
   getSeverityRank,
 } from './config';
 import { VERSION } from './version.generated';
@@ -136,6 +137,7 @@ export function getCategoryIcon(category: string): string {
 export class VigieauCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property() private _config!: VigieauCardConfig;
+  @state() private _restrictionsExpanded = true;
   @state() private _entities: {
     alert_level: string | null;
     alert_level_numeric: string | null;
@@ -446,6 +448,24 @@ export class VigieauCard extends LitElement {
       alertText = this._getDisplayLevel(alertLevel);
     }
 
+    // Numeric alert level (0-4): from the numeric entity when available,
+    // otherwise derived from the textual level so the number is always shown.
+    let alertNumber: number | null = null;
+    if (!entityNotFound && alertLevel && alertLevel !== 'unavailable' && alertLevel !== 'unknown') {
+      const parsedNumeric = this._entities.alert_level_numeric !== null
+        ? parseFloat(this._entities.alert_level_numeric)
+        : NaN;
+      if (!Number.isNaN(parsedNumeric) && parsedNumeric >= 0 && parsedNumeric <= 4) {
+        alertNumber = parsedNumeric;
+      } else {
+        alertNumber = getAlertLevelNumber(alertLevel);
+      }
+    }
+    const alertNumberText = alertNumber !== null
+      ? localizeCommon('alert_level_number', lang).replace('{number}', String(alertNumber))
+      : '';
+    const alertHint = localizeCommon('alert_level_hint', lang);
+
     // City badge (optional)
     let cityHtml: TemplateResult = html``;
     if (this._config.show_city && this._config.city_code) {
@@ -460,11 +480,34 @@ export class VigieauCard extends LitElement {
         return info && !this._isNoRestriction(info.state);
       }).length;
       if (activeCount > 0) {
-        activeCountHtml = html`<span class="active-count">${activeCount} ${localizeCommon('active_restrictions', lang)}</span>`;
+        const activeLabel = localizeCommon('active_restrictions', lang);
+        const activeHint = localizeCommon('active_restrictions_hint', lang);
+        activeCountHtml = html`<span class="active-count" title="${activeHint}" aria-label="${activeCount} ${activeLabel} — ${activeHint}">${activeCount} ${activeLabel}</span>`;
       }
     }
 
     const alertEntityId = this._config.alert_level_entity;
+    const showAlert = Boolean(this._config.show_alert_level && this._config.alert_level_entity);
+    const hasRestrictions = (this._config.restriction_entities ?? []).length > 0;
+    const showRestrictionsToggle = Boolean(this._config.show_restrictions && hasRestrictions);
+    const toggleLabel = localizeCommon('toggle_restrictions', lang);
+
+    let toggleHtml: TemplateResult = html``;
+    if (showRestrictionsToggle) {
+      toggleHtml = html`
+        <button
+          class="restrictions-toggle"
+          type="button"
+          aria-expanded="${this._restrictionsExpanded}"
+          aria-controls="restrictions-panel"
+          aria-label="${toggleLabel}"
+          title="${toggleLabel}"
+          @click=${this._toggleRestrictions}
+        >
+          <ha-icon icon="${this._restrictionsExpanded ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon>
+        </button>
+      `;
+    }
 
     return html`
       <div class="card-header">
@@ -472,22 +515,31 @@ export class VigieauCard extends LitElement {
           <div class="card-title">
             <h3 id="vigieau-title">Vigieau</h3>
             ${cityHtml}
+            ${toggleHtml}
           </div>
           <div class="header-meta">
             ${activeCountHtml}
           </div>
-          <div
-            class="alert-level ${color} ${entityNotFound ? 'entity-not-found' : ''}"
-            role="button"
-            tabindex="0"
-            aria-label="${alertText}"
-            aria-live="polite"
-            @click=${() => this._showMoreInfo(alertEntityId ?? null)}
-            @keydown=${(e: KeyboardEvent) => this._handleCardKeyDown(e, alertEntityId ?? null)}
-          >
-            <ha-icon icon="mdi:alert-circle-outline" style="color: ${color};" aria-hidden="true"></ha-icon>
-            <span>${alertText}</span>
-          </div>
+          ${showAlert
+            ? html`
+                <div
+                  class="alert-level ${color} ${entityNotFound ? 'entity-not-found' : ''}"
+                  role="button"
+                  tabindex="0"
+                  aria-label="${alertText}${alertNumberText ? ` — ${alertNumberText}` : ''}"
+                  aria-live="polite"
+                  title="${alertHint}"
+                  @click=${() => this._showMoreInfo(alertEntityId ?? null)}
+                  @keydown=${(e: KeyboardEvent) => this._handleCardKeyDown(e, alertEntityId ?? null)}
+                >
+                  <ha-icon icon="mdi:alert-circle-outline" style="color: ${color};" aria-hidden="true"></ha-icon>
+                  <span class="alert-label">${alertText}</span>
+                  ${alertNumberText
+                    ? html`<span class="alert-number">${alertNumberText}</span>`
+                    : ''}
+                </div>
+              `
+            : ''}
         </div>
       </div>
     `;
@@ -705,6 +757,13 @@ export class VigieauCard extends LitElement {
   }
 
   /**
+   * Toggle the visibility of the restrictions panel from the header.
+   */
+  private _toggleRestrictions(): void {
+    this._restrictionsExpanded = !this._restrictionsExpanded;
+  }
+
+  /**
    * Render the complete card
    * Combines all sections based on configuration
    * @returns Template result for the entire card
@@ -725,11 +784,15 @@ export class VigieauCard extends LitElement {
       `;
     }
 
+    const showHeader = (this._config.show_alert_level && hasAlert) || (this._config.show_restrictions && hasRestrictions);
+
     return html`
       <ha-card class="${this._config.compact ? 'compact' : ''}">
-        ${this._config.show_alert_level && hasAlert ? this._renderHeader() : ''}
+        ${showHeader ? this._renderHeader() : ''}
         ${this._config.show_progress && hasAlert ? this._renderProgressBar() : ''}
-        ${this._config.show_restrictions && hasRestrictions ? this._renderRestrictions() : ''}
+        ${this._config.show_restrictions && hasRestrictions
+          ? html`<div id="restrictions-panel" ?hidden=${!this._restrictionsExpanded}>${this._renderRestrictions()}</div>`
+          : ''}
       </ha-card>
     `;
   }
@@ -776,6 +839,40 @@ export class VigieauCard extends LitElement {
         margin: 0;
         font-size: inherit;
         font-weight: inherit;
+      }
+
+      .restrictions-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--secondary-text-color);
+        cursor: pointer;
+        transition: background 0.2s ease, color 0.2s ease;
+      }
+
+      .restrictions-toggle:hover {
+        background: var(--secondary-background-color);
+        color: var(--primary-text-color);
+      }
+
+      .restrictions-toggle:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 2px;
+      }
+
+      .restrictions-toggle ha-icon {
+        width: 24px;
+        height: 24px;
+      }
+
+      #restrictions-panel[hidden] {
+        display: none;
       }
 
       .card-city {
@@ -826,6 +923,13 @@ export class VigieauCard extends LitElement {
       .alert-level span {
         font-weight: bold;
         font-size: 1.2em;
+      }
+
+      .alert-level .alert-number {
+        font-weight: 500;
+        font-size: 0.8em;
+        color: var(--secondary-text-color);
+        white-space: nowrap;
       }
 
       .alert-level.entity-not-found {
@@ -961,6 +1065,10 @@ export class VigieauCard extends LitElement {
 
       ha-card.compact .alert-level span {
         font-size: 1em;
+      }
+
+      ha-card.compact .alert-level .alert-number {
+        font-size: 0.8em;
       }
 
       ha-card.compact .card-title {

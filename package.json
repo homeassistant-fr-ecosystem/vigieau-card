@@ -6,6 +6,7 @@
   "main": "dist/vigieau-card.js",
   "scripts": {
     "build": "node scripts/generate-version.js && rollup -c",
+    "preview": "npm run build && python3 -m http.server 5173 --directory .",
     "watch": "rollup -c -w",
     "lint": "eslint src",
     "test": "node scripts/generate-version.js && vitest run",

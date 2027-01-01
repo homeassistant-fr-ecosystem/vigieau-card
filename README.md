@@ -10,8 +10,9 @@ La carte affiche le niveau d'alerte actuel (avec code couleur), la liste des res
 
 ## Fonctionnalités
 
-- 🚨 **Niveau d'alerte** : affichage coloré du niveau actuel (vert / jaune / orange / rouge)
+- 🚨 **Niveau d'alerte** : affichage coloré du niveau actuel (vert / jaune / orange / rouge) avec son numéro sur l'échelle 0 à 4
 - 💧 **Grille de restrictions** : toutes les catégories d'usage avec bordures colorées
+- 🔢 **Compteur de restrictions actives** : nombre de catégories d'usage en restriction parmi les entités configurées (indépendant du niveau d'alerte global)
 - 📊 **Barre de progression** : niveau d'alerte sur une échelle 0 à 4
 - 👆 **Actions au clic et au clavier** : ouvre la fenêtre « Plus d'infos » de Home Assistant (clic ou Entrée/Espace)
 - 📱 **Responsive** : fonctionne sur mobile et desktop

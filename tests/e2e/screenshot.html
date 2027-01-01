@@ -46,6 +46,7 @@
       'corn': '🌽', 'waves': '🌊', 'ferry': '⛴️', 'hydro-power': '⚡',
       'road': '🛣️', 'home-roof': '🏠', 'water': '💧', 'tree': '🌳',
       'sail-boat': '⛵',
+      'chevron-down': '▼', 'chevron-up': '▲',
     };
 
     function emojiFor(icon) {
@@ -97,7 +98,7 @@
             attributes: { Couleur: 'orange', friendly_name: 'Niveau d\'alerte' },
           },
           [`sensor.outdoor_vigieau_${city}_aep_alert_level_in_${city}_numeric`]: {
-            state: '3',
+            state: '2',
             attributes: { friendly_name: 'Niveau d\'alerte (numérique)' },
           },
           // Restrictions actives (sévérité mixte pour un screenshot représentatif)

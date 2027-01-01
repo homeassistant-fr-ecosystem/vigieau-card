@@ -7,7 +7,10 @@ import {
   getCategoryIcon,
   VigieauCard,
 } from '../src/vigieau-card';
-import type { VigieauCardConfig } from '../src/config';
+import {
+  getAlertLevelNumber,
+  type VigieauCardConfig,
+} from '../src/config';
 import type { HomeAssistant } from 'custom-card-helpers';
 
 describe('getRestrictionColor', () => {
@@ -43,6 +46,21 @@ describe('getRestrictionColor', () => {
   it('ignore la casse et les espaces', () => {
     expect(getRestrictionColor('  AlERTE  ')).toBe('yellow');
     expect(getRestrictionColor('Crise')).toBe('red');
+  });
+});
+
+describe('getAlertLevelNumber', () => {
+  it('convertit les niveaux textuels en nombre 0-4', () => {
+    expect(getAlertLevelNumber('pas de restriction')).toBe(0);
+    expect(getAlertLevelNumber('vigilance')).toBe(1);
+    expect(getAlertLevelNumber('Alerte')).toBe(2);
+    expect(getAlertLevelNumber('alerte renforcée')).toBe(3);
+    expect(getAlertLevelNumber('crise')).toBe(4);
+  });
+
+  it('retourne null pour un niveau inconnu ou absent', () => {
+    expect(getAlertLevelNumber(null)).toBeNull();
+    expect(getAlertLevelNumber('unavailable')).toBeNull();
   });
 });
 
